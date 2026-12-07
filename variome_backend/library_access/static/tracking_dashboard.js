@@ -195,6 +195,10 @@ function truncateText(text, maxLength) {
   return text;
 }
 
+function parseUtcDateTime(value) {
+  return luxon.DateTime.fromISO(value, { zone: "utc" }).toLocal();
+}
+
 function TrackingDashboard({ initialdata }) {
   const [data, setData] = useState(initialdata);
 
@@ -227,11 +231,11 @@ function VariantViews({ views }) {
             </div>
               <div className="time-column">{(() => {
                 try {
-                  const dateObject = new Date(pageview.time);
-                  if (dateObject.toString() === "Invalid Date") {
+                  const dateTime = parseUtcDateTime(pageview.time);
+                  if (!dateTime.isValid) {
                     throw new Error("Invalid date format");
                   }
-                  return dateObject.toLocaleString();
+                  return dateTime.toJSDate().toLocaleString();
                 } catch (error) {
                   console.error("Error parsing date:", error);
                   return pageview.time; // Fallback to original string if parsing fails
@@ -263,10 +267,7 @@ function ViewsChart({ views , filters }) {
     if (filters.valid_form) {
     // convert to browser timezone
     const variant_pageviews = views.map((view) => {
-      const timeString = view.time.includes("Z") ? view.time : view.time + "Z";
-      const dateObject = new Date(timeString);
-
-      return {...view, time: dateObject};
+      return {...view, time: parseUtcDateTime(view.time).toJSDate()};
     });
 
     // for weekly view
@@ -311,10 +312,8 @@ function ViewsChart({ views , filters }) {
     }
 
     // formats to local timezone date
-    let startDateUTC = filters.start_time.includes("Z") ? filters.start_time : filters.start_time + "Z";
-    let endDateUTC = filters.end_time.includes("Z") ? filters.end_time : filters.end_time + "Z";
-    const startDate = new Date(startDateUTC);
-    const endDate = new Date(endDateUTC);
+    const startDate = parseUtcDateTime(filters.start_time).toJSDate();
+    const endDate = parseUtcDateTime(filters.end_time).toJSDate();
 
     chartData['daily'] = createDateBuckets(startDate, endDate, 'daily');
     chartData['weekly'] = createDateBuckets(startDate, endDate, 'weekly');

@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "start": "vite",
+    "dev": "vite --open",
+    "start": "vite --open",
     "prebuild": "mv content/.git .content_git_temp || true",
     "build": "vite build",
     "postbuild": "mv .content_git_temp content/.git || true",
