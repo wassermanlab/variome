@@ -6,8 +6,18 @@ from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase, TransactionTestCase
 
-from variome_backend.library.models import Severity, Variant
+from variome_backend.library.models import (
+    MT,
+    SNV,
+    SV,
+    Severity,
+    Transcript,
+    Variant,
+    VariantAnnotation,
+    VariantTranscript,
+)
 from variome_backend.management.import_tools import (
+    AnnotationImporter,
     ImportCode,
     ImportCounts,
     ImportMessage,
@@ -82,6 +92,80 @@ class ImportCountsTests(TestCase):
         Variant.objects.create(**self.row(1))
         _, _, counts = self.importer(delete=True).import_data([self.row(2)])
         self.assertEqual(counts, ImportCounts(processed=1, created=1, deleted=1))
+
+
+class AnnotationCoordinateImportTests(TestCase):
+    def test_opaque_ids_coordinates_and_missing_details(self):
+        transcript = Transcript.objects.create(transcript_id="T1", transcript_type="E")
+        variants = []
+        for variant_id, var_type, chromosome, position in (
+            ("DUP_CHR8_1234", "SV", "8", 200),
+            ("SNV_CHR8_1234", "SNV", "8", 150),
+            ("DEL_CHR8_5678", "SV", "8", 100),
+            ("MT_OPAQUE", "M", "M", 300),
+            ("NO_DETAIL", "SV", "9", 400),
+        ):
+            variant = Variant.objects.create(variant_id=variant_id, var_type=var_type)
+            VariantTranscript.objects.create(variant=variant, transcript=transcript)
+            if variant_id.startswith(("DUP_", "DEL_")):
+                SV.objects.create(
+                    variant=variant, chr=chromosome, pos=position, sv_type="DEL"
+                )
+            elif var_type == "SNV":
+                SNV.objects.create(
+                    variant=variant,
+                    chr=chromosome,
+                    pos=position,
+                    type="SNV",
+                    ref="A",
+                    alt="G",
+                )
+            elif var_type == "M":
+                MT.objects.create(variant=variant, pos=position, ref="A", alt="G")
+            variants.append((variant_id, chromosome, position))
+
+        options = {
+            "path": "data/fixtures",
+            "batchsize": 2,
+            "dedupe_cache_window": 10,
+            "progress": False,
+            "failfast": False,
+            "ignore-existing": False,
+            "batch": True,
+            "delete": False,
+            "out_hyphens": True,
+            "show_cache_messages": False,
+        }
+        rows = [
+            {
+                "variant": variant_id,
+                "transcript": "T1",
+                "_chromosome": chromosome,
+                "_position": position,
+                "hgvsp": ".",
+                "sift": ".",
+                "polyphen": ".",
+                "impact": "HIGH",
+            }
+            for variant_id, chromosome, position in variants
+        ]
+        for batch in (True, False):
+            with self.subTest(batch=batch):
+                VariantAnnotation.objects.all().delete()
+                importer = AnnotationImporter({**options, "batch": batch})
+                for expected in (
+                    ImportCounts(processed=5, created=5),
+                    ImportCounts(processed=5, updated=5),
+                ):
+                    with patch.object(
+                        importer, "cache_variant", wraps=importer.cache_variant
+                    ) as fallback:
+                        errors, warnings, counts = importer.import_data(rows)
+                    self.assertFalse(errors)
+                    self.assertFalse(warnings)
+                    self.assertEqual(counts, expected)
+                    fallback.assert_called_once_with("NO_DETAIL")
+                self.assertEqual(VariantAnnotation.objects.count(), 5)
 
 
 class ImportSummaryTests(TransactionTestCase):

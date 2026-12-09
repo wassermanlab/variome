@@ -210,6 +210,27 @@ class TestBaseFilter(FocusableTestCase):
         first_record = list(instance.vcf_record_stream())[0]
         self.assertEqual(instance.make_variant_id(first_record), "1_100000_A_G")
 
+    def test_record_coordinates_normalize_chromosome_aliases(self):
+        record = next(self.testInstance.vcf_record_stream())
+        for chromosome, expected in (
+            ("1", "1"),
+            ("chr1", "1"),
+            ("M", "M"),
+            ("MT", "M"),
+            ("chrM", "M"),
+            ("chrMT", "M"),
+        ):
+            with self.subTest(chromosome=chromosome):
+                record.CHROM = chromosome
+                self.assertEqual(
+                    self.testInstance.get_record_coordinates(record),
+                    (expected, record.POS),
+                )
+                self.assertEqual(
+                    self.testInstance.make_variant_id(record),
+                    f"chr{expected}_{record.POS}_{record.REF}_{record.ALT[0].value}",
+                )
+
     def test_should_retry_loading_vcf_if_file_disappears(self):
         """Test that load_vcf_file retries if file is temporarily unavailable."""
         import builtins
@@ -366,6 +387,16 @@ class TestVariantsAnnotationsCallFilter(FocusableTestCase):
         self.assertIn("polyphen", result[0])
         self.assertIn("transcript", result[0])
         self.assertIn("variant", result[0])
+
+    def test_coordinates_are_available_for_database_import(self):
+        record = next(self.filter.vcf_record_stream())
+        normal = list(self.filter.getTableRows())
+        with_coordinates = list(self.filter.getTableRows(include_coordinates=True))
+        self.assertNotIn("_chromosome", normal[0])
+        self.assertEqual(
+            with_coordinates[0]["_chromosome"], record.CHROM.removeprefix("chr")
+        )
+        self.assertEqual(with_coordinates[0]["_position"], record.POS)
 
 
 class TestVariantsConsequencesCallFilter(FocusableTestCase):

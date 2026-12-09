@@ -17,10 +17,14 @@ from variome_backend.library.models import (
     VariantConsequence,
     SNV,
     MT,
+    SV,
     GenomicVariomeFrequency,
     MtVariomeFrequency,
 )
-from variome_backend.management.import_tools import Importer
+from variome_backend.management.import_tools import AnnotationImporter, Importer
+from variome_backend.management.VCFCallFilters.VariantsAnnotationsCallFilter import (
+    VariantsAnnotationsCallFilter,
+)
 
 from .helpers import (
     ROOT,
@@ -67,6 +71,41 @@ class ImportVcfTestCase(TransactionTestCase):
 
 
 class MultiVcfImportTests(ImportVcfTestCase):
+    def test_annotation_import_with_opaque_variant_id(self):
+        variant_id = "DEL_CHR22_362F95FF"
+        variant = Variant.objects.create(variant_id=variant_id, var_type="SV")
+        SV.objects.create(variant=variant, chr="22", pos=27000075, sv_type="DEL")
+        for transcript_id in SHARED_TRANSCRIPTS:
+            transcript = Transcript.objects.create(
+                transcript_id=transcript_id, transcript_type="E"
+            )
+            VariantTranscript.objects.create(variant=variant, transcript=transcript)
+
+        with (
+            patch.object(
+                VariantsAnnotationsCallFilter, "make_variant_id", return_value=variant_id
+            ),
+            patch.object(
+                AnnotationImporter, "cache_variant", side_effect=AssertionError
+            ),
+        ):
+            for batch in (True, False):
+                self.run_import(
+                    batch=batch,
+                    mt_vcf_file="",
+                    out_hyphens=False,
+                    severities=False,
+                    genes=False,
+                    variants=False,
+                    transcripts=False,
+                    snvs=False,
+                    svs=False,
+                    gvfs=False,
+                    vts=False,
+                    consequences=False,
+                )
+                self.assertEqual(VariantAnnotation.objects.count(), 3)
+
     def assert_both_genomes(self):
         self.assertEqual(Variant.objects.count(), 159)
         self.assertEqual(
@@ -286,6 +325,11 @@ class AnnotatedMtHeaderEdgeCaseTests(ImportVcfTestCase):
     def setUp(self):
         super().setUp()
         self.mt = ANNOTATED_MT_VCF
+
+    def test_annotations_use_nuclear_and_mt_coordinates(self):
+        with patch.object(AnnotationImporter, "cache_variant", side_effect=AssertionError):
+            self.run_import(delete=True)
+        self.assertEqual(VariantAnnotation.objects.count(), 6)
 
     def assert_both_genomes(self):
         # Genes/transcripts are shared across files; only per-variant rows increase.
