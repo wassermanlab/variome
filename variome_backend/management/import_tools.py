@@ -1005,6 +1005,11 @@ class MtGnomadFrequencyImporter(MTImporter):
     path_component = "mt_gnomad_frequencies"
 
 
+class SVImporter(MTImporter):
+    model = bvlmodels.SV
+    path_component = "svs"
+
+
 class GVFImporter(Importer):
     """Importer class to locate the GVF data file and load GVFs from it"""
 
@@ -1425,11 +1430,27 @@ class AnnotationImporter(Importer):
             sys.stderr.write(
                 f"Caching chromosome {chromosome} from positions: {position} to {position + self.dedupe_cache_window}\n"
             )
-        if not self.noexisting:
-            q = Q(
-                variant_transcript__variant__variant_id__startswith=f"{chromosome}{self.delimiter}"
+        end = position + self.dedupe_cache_window
+        coordinates = Q(
+            variant_id__in=bvlmodels.SNV.objects.filter(
+                chr=chromosome, pos__range=(position, end)
+            ).values("variant_id")
+        ) | Q(
+            variant_id__in=bvlmodels.SV.objects.filter(
+                chr=chromosome, pos__range=(position, end)
+            ).values("variant_id")
+        )
+        if chromosome == "M":
+            coordinates |= Q(
+                variant_id__in=bvlmodels.MT.objects.filter(
+                    pos__range=(position, end)
+                ).values("variant_id")
             )
-            qs = self.model.objects.filter(q).values(
+        transcripts = bvlmodels.VariantTranscript.objects.filter(coordinates)
+        if not self.noexisting:
+            qs = self.model.objects.filter(
+                variant_transcript__in=transcripts.values("pk")
+            ).values(
                 "variant_transcript__variant__variant_id",
                 "variant_transcript__transcript__transcript_id",
                 "pk",
@@ -1442,21 +1463,8 @@ class AnnotationImporter(Importer):
                 for obj in qs
             }
 
-        q = Q(variant__variant_id__startswith=f"{chromosome}{self.delimiter}")
-        qs = (
-            bvlmodels.VariantTranscript.objects.annotate(
-                first=StrIndex("variant__variant_id", V(self.delimiter)) + 1,
-                length=StrIndex(
-                    Substr("variant__variant_id", F("first")), V(self.delimiter)
-                )
-                - 1,
-                pos=Cast(
-                    Substr("variant__variant_id", F("first"), F("length")),
-                    IntegerField(),
-                ),
-            )
-            .filter(q, pos__gte=position, pos__lte=position + self.dedupe_cache_window)
-            .values("pk", "variant__variant_id", "transcript__transcript_id")
+        qs = transcripts.values(
+            "pk", "variant__variant_id", "transcript__transcript_id"
         )
         self.vts = {
             (obj["variant__variant_id"], obj["transcript__transcript_id"]): obj["pk"]
@@ -1464,6 +1472,29 @@ class AnnotationImporter(Importer):
         }
         self.current_chromosome = chromosome
         self.cached_position = position
+
+    def cache_variant(self, variant):
+        transcripts = bvlmodels.VariantTranscript.objects.filter(
+            variant__variant_id=variant
+        )
+        for obj in transcripts.values(
+            "pk", "variant__variant_id", "transcript__transcript_id"
+        ):
+            key = (obj["variant__variant_id"], obj["transcript__transcript_id"])
+            self.vts[key] = obj["pk"]
+        if not self.noexisting:
+            for obj in self.model.objects.filter(
+                variant_transcript__in=transcripts.values("pk")
+            ).values(
+                "pk",
+                "variant_transcript__variant__variant_id",
+                "variant_transcript__transcript__transcript_id",
+            ):
+                key = (
+                    obj["variant_transcript__variant__variant_id"],
+                    obj["variant_transcript__transcript__transcript_id"],
+                )
+                self.existing[key] = obj["pk"]
 
     def check_existing(self, row):
         """Return true if row represents an object that already exists in
@@ -1474,14 +1505,6 @@ class AnnotationImporter(Importer):
 
     def clean_data(self, row):
         """Clean the input data in row & return cleaned row"""
-        chromosome, position, _ = row["variant"].split(self.delimiter, 2)
-        position = int(position)
-        if (
-            self.current_chromosome != chromosome
-            or position is None
-            or position > self.cached_position + self.dedupe_cache_window
-        ):
-            self.cache_chromosome(chromosome, position)
         errors = []
         if row["variant"] == "":
             errors.append(f"no variant specified")
@@ -1489,6 +1512,17 @@ class AnnotationImporter(Importer):
             row["transcript"] = None
         if errors:
             return False, errors
+        if "_chromosome" in row and "_position" in row:
+            chromosome, position = row["_chromosome"], row["_position"]
+            if (
+                self.current_chromosome != chromosome
+                or not self.cached_position
+                <= position
+                <= self.cached_position + self.dedupe_cache_window
+            ):
+                self.cache_chromosome(chromosome, position)
+        if (row["variant"], row["transcript"]) not in self.vts:
+            self.cache_variant(row["variant"])
         if (row["variant"], row["transcript"]) not in self.vts:
             return (
                 False,

@@ -1,0 +1,11 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##INFO=<ID=TYPE,Number=A,Type=String,Description="Variant type">
+##INFO=<ID=SVTYPE,Number=1,Type=String,Description="Structural variant type">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End position of the variant">
+##INFO=<ID=SVLEN,Number=1,Type=Integer,Description="Structural variant length">
+##contig=<ID=22,length=50818468>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+22	1000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=1500;SVLEN=-500
+22	2000	.	N	<DUP>	.	PASS	SVTYPE=DUP;END=2500;SVLEN=500
+22	3000	.	A	G	.	PASS	TYPE=SNV

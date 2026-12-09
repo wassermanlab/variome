@@ -4,6 +4,7 @@ from ..models import (
     GenomicGnomadFrequency,
     GenomicVariomeFrequency,
     MT,
+    SV,
     MtGnomadFrequency,
     MtVariomeFrequency,
 )
@@ -20,6 +21,7 @@ from ..serializers import (
 )
 
 from .snv_annotations import snv_annotations
+from .sv import sv_detail
 
 from rest_framework.decorators import api_view
 from rest_framework.permissions import IsAuthenticated
@@ -60,21 +62,28 @@ def variant(request, id):
 
     snv = None
     mt = None
+    sv = None
     gnomadFrequences = None
     bvlFrequencies = None
     annotations = None
 
     is_mt = variant.var_type == "M"
-    variant_model = MT if is_mt else SNV
-    variant_serializer = MTSerializer if is_mt else SNVSerializer
-    try:
-        detail = variant_serializer(variant_model.objects.get(variant=variant)).data
-        if is_mt:
-            mt = detail
-        else:
-            snv = detail
-    except variant_model.DoesNotExist:
-        errors.append(f"{'MT' if is_mt else 'SNV'} for variant {variant} not found")
+    if variant.var_type == "SV":
+        try:
+            sv = sv_detail(variant)
+        except SV.DoesNotExist:
+            errors.append(f"SV for variant {variant} not found")
+    else:
+        variant_model = MT if is_mt else SNV
+        variant_serializer = MTSerializer if is_mt else SNVSerializer
+        try:
+            detail = variant_serializer(variant_model.objects.get(variant=variant)).data
+            if is_mt:
+                mt = detail
+            else:
+                snv = detail
+        except variant_model.DoesNotExist:
+            errors.append(f"{'MT' if is_mt else 'SNV'} for variant {variant} not found")
     try:
         annotationsResult = snv_annotations(variant.variant_id)
         annotations = annotationsResult["annotations"]
@@ -114,6 +123,7 @@ def variant(request, id):
             "variant": VariantSerializer(variant).data,
             "snv": snv,
             "mt": mt,
+            "sv": sv,
             "gnomadFrequencies": gnomadFrequences,
             "bvlFrequencies": bvlFrequencies,
             "annotations": annotations,

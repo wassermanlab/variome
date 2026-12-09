@@ -112,6 +112,17 @@ class CallFilter(ABC):
     def is_mitochondrial(record):
         return record.CHROM.removeprefix("chr").upper() in ("M", "MT")
 
+    def get_record_coordinates(self, record: vcfpy.Record) -> tuple[str, int]:
+        """Return the unprefixed chromosome and position, normalizing MT to M."""
+        chromosome = (
+            "M" if self.is_mitochondrial(record) else record.CHROM.removeprefix("chr")
+        )
+        return chromosome, record.POS
+
+    @staticmethod
+    def is_structural_variant(record):
+        return bool(record.INFO.get("SVTYPE"))
+
     def make_vcfpy_records_from_legacy_ibvl_mt_vcf(self, stream, columns):
         for line in stream:
             if line.startswith("#CHROM"):
@@ -302,12 +313,9 @@ class CallFilter(ABC):
         Args:
             record: VCF record object
         """
-        chrom = record.CHROM.removeprefix("chr")
-        if self.is_mitochondrial(record):
-            chrom = "M"
+        chrom, pos = self.get_record_coordinates(record)
         if OUT_CHR:
             chrom = "chr" + chrom
-        pos = record.POS
         ref = record.REF
         if alt is None:
             alt = record.ALT[0].value

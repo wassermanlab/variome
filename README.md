@@ -200,6 +200,14 @@ once rather than deleting the first file's rows when processing the second.
 Equivalent paths to the same file are read only once per filter. Tables whose
 corresponding input is absent are skipped.
 
+Nuclear records with `INFO/SVTYPE` are imported into the SV table, retaining
+their INFO fields. The example `data/fixtures/vcf/sv-tiny.vcf` contains synthetic
+symbolic SVs; breakend alleles are not handled by the existing ID helper.
+SV IDs currently use the existing chromosome-position-reference-
+first ALT convention; conflicting events with the same ID in one input are
+rejected, but an import can update an existing event with the same ID.
+Like other nuclear imports, multi-allelic records currently use the first ALT.
+
 Mitochondrial records (`M`, `MT`, `chrM` or `chrMT`) are imported into separate
 metadata and frequency tables. Both the IBVL tabular MT export and standard
 Variome VCF INFO/FORMAT metrics are supported. IDs use `M` consistently.
@@ -244,6 +252,7 @@ explanation of the import summary.
 | `--mt-vcf` | `data/fixtures/vcf/mt.vcf` | Mitochondrial VCF file (plain text or `.gz`); `''` or `--no-mts` skips it |
 | `--input-tsv-dir` | `data/fixtures` | Path to the dir containing severities.tsv |
 | `--mts` / `--no-mts` | enabled | Import mitochondrial metadata and cohort frequencies |
+| `--svs` / `--no-svs` | enabled | Import SV metadata from nuclear VCF records with `INFO/SVTYPE` |
 | `--mt-gnomad-tsv` | *(none)* | gnomAD mitochondrial frequency TSV to intersect with imported variants |
 | `--na` | `.` | Value used to represent missing/null data |
 | `--out-chr` | enabled | Prefix chromosome names with `chr` |

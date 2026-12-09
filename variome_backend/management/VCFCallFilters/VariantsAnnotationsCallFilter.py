@@ -11,7 +11,7 @@ class VariantsAnnotationsCallFilter(CallFilter):
     def __init__(self, vcf_file_path, settings, mt_vcf_file_path=None):
         super().__init__(vcf_file_path, settings, mt_vcf_file_path)
 
-    def getTableRows(self):
+    def getTableRows(self, include_coordinates=False):
         """
         Generator that yields annotation rows one at a time.
         """
@@ -46,7 +46,7 @@ class VariantsAnnotationsCallFilter(CallFilter):
                 if key in seen:
                     continue
                 seen.add(key)
-                yield {
+                row = {
                     "hgvsp": hgvsp,
                     "sift": sift,
                     "polyphen": polyphen,
@@ -54,3 +54,8 @@ class VariantsAnnotationsCallFilter(CallFilter):
                     "variant": variant,
                     "impact": impact,
                 }
+                if include_coordinates:
+                    row["_chromosome"], row["_position"] = self.get_record_coordinates(
+                        record
+                    )
+                yield row

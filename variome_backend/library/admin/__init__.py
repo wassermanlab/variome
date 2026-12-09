@@ -14,4 +14,5 @@ from .genomic_variome_frequency import GenomicVariomeFrequencyAdmin
 
 from .variant import VariantAdmin
 from .snv import SNVAdmin
+from .sv import SVAdmin
 from .mt import MTAdmin, MtVariomeFrequencyAdmin, MtGnomadFrequencyAdmin

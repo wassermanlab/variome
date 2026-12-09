@@ -31,6 +31,8 @@ class VariantsCallFilter(CallFilter):
                 )
             if self.is_mitochondrial(record):
                 var_type = "M"
+            elif self.is_structural_variant(record):
+                var_type = "SV"
             elif var_type not in ["SNV", "SNP"] and var_type is not None:
                 var_type = "INDEL"
             elif var_type is None:

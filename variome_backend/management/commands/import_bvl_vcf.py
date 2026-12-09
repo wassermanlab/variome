@@ -32,6 +32,7 @@ from variome_backend.management.VCFCallFilters.VariantsConsequencesCallFilter im
     VariantsConsequencesCallFilter,
 )
 from variome_backend.management.VCFCallFilters.SnvsCallFilter import SnvsCallFilter
+from variome_backend.management.VCFCallFilters.SvsCallFilter import SvsCallFilter
 from variome_backend.management.VCFCallFilters.GenomicBvlFrequenciesCallFilter import (
     GenomicBvlFrequenciesCallFilter,
 )
@@ -358,6 +359,12 @@ class Command(BaseCommand):
             help="Process SNVs?",
         )
         parser.add_argument(
+            "--svs",
+            default=True,
+            action=argparse.BooleanOptionalAction,
+            help="Process structural variants?",
+        )
+        parser.add_argument(
             "--gvfs",
             default=True,
             action=argparse.BooleanOptionalAction,
@@ -517,6 +524,8 @@ class Command(BaseCommand):
             call_filter = filter_cls(
                 vcf_file, settings, mt_vcf_file_path=mt_vcf_file, **filter_kwargs
             )
+            if filter_cls is VariantsAnnotationsCallFilter and not convert_to_tsv:
+                return call_filter.getTableRows(include_coordinates=True)
             return call_filter.getTableRows()
 
         if not options["delete"]:
@@ -568,6 +577,8 @@ class Command(BaseCommand):
             )
         if options["snvs"] and vcf_file:
             table_specs.append(("SNV", "snvs", SnvsCallFilter, bvltools.SNVImporter))
+        if options["svs"] and vcf_file:
+            table_specs.append(("SV", "svs", SvsCallFilter, bvltools.SVImporter))
         if options["gvfs"] and vcf_file:
             table_specs.append(
                 (

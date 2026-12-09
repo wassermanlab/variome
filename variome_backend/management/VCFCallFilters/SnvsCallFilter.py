@@ -22,7 +22,7 @@ class SnvsCallFilter(CallFilter):
         """
         seen = set()
         for record in self.vcf_record_stream():
-            if self.is_mitochondrial(record):
+            if self.is_mitochondrial(record) or self.is_structural_variant(record):
                 continue
             variant = self.make_variant_id(record)
             if variant in seen:

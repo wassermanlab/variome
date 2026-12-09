@@ -1,6 +1,7 @@
 # Import serializers from folder
 from .variant_serializer import VariantSerializer
 from .snv_serializer import SNVSerializer
+from .sv_serializer import SVSerializer
 from .gene_serializer import GeneSerializer
 from .severity_serializer import SeveritySerializer
 from .transcript_serializer import TranscriptSerializer
