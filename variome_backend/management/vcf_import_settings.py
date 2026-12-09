@@ -14,6 +14,6 @@ class VcfImportSettings:
     OUT_HYPHENS: bool
     DEFAULT_TRANSCRIPT_SOURCE: str
     CADD_DAMAGING_THRESHOLD: int
-    INPUT_TSV_PATH: str
+    INPUT_TSV_PATH: Optional[str]
     HASH_COMPARE: Optional[str]
     RANGES: Optional[str]

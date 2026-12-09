@@ -1,3 +1,5 @@
+from itertools import chain
+
 from variome_backend.management.VCFCallFilters.CallFilter import CallFilter
 from variome_backend.management.vcf_import_utils import validate_get
 from typing import List, Dict, Any
@@ -11,14 +13,16 @@ class GenomicBvlFrequenciesCallFilter(CallFilter):
     Generates the 'genomic_bvl_frequencies' table.
     """
 
-    def __init__(self, vcf_file_path: str, settings, mt_vcf_file_path=None):
-        super().__init__(vcf_file_path, settings)
+    def __init__(
+        self, vcf_file_path: str, settings, mt_vcf_file_path=None, sv_vcf_file_path=None
+    ):
+        super().__init__(vcf_file_path, settings, sv_vcf_file_path=sv_vcf_file_path)
 
     def getTableRows(self):
         """
         Generator that yields genomic BVL frequency rows one at a time.
         """
-        for record in self.vcf_record_stream():
+        for record in chain(self.vcf_record_stream(), self.sv_record_stream()):
             if self.is_mitochondrial(record):
                 continue
             variant = self.make_variant_id(record)

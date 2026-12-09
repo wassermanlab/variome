@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import time
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 import variome_backend.management.import_tools as bvltools
@@ -97,7 +97,7 @@ def quiet_output():
         logging.disable(previous)
 
 
-def check_vcf(vcf_path, settings, mitochondrial=None):
+def check_vcf(vcf_path, settings, mitochondrial=None, structural=False):
     """Check a VCF file (gzipped or plain) for read errors. Logs warnings on failure.
 
     Warn about records belonging to the other genome when validating a
@@ -115,7 +115,12 @@ def check_vcf(vcf_path, settings, mitochondrial=None):
         for record in call_filter.vcf_record_stream():
             n += 1
             last_record = record
-            if (
+            if structural and (
+                call_filter.is_mitochondrial(record)
+                or not call_filter.is_structural_variant(record)
+            ):
+                ignored += 1
+            elif (
                 mitochondrial is not None
                 and call_filter.is_mitochondrial(record) != mitochondrial
             ):
@@ -132,7 +137,13 @@ def check_vcf(vcf_path, settings, mitochondrial=None):
             log.warning("No records were successfully read from the VCF file.")
             sys.exit(1)
     if ignored:
-        if mitochondrial:
+        if structural:
+            log.warning(
+                "Ignoring %d non-SV or mitochondrial records in --sv-vcf %s",
+                ignored,
+                vcf_path,
+            )
+        elif mitochondrial:
             log.warning(
                 "Ignoring %d non-mitochondrial records in --mt-vcf %s; supply them via --vcf",
                 ignored,
@@ -235,7 +246,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--vcf",
             dest="vcf_file",
-            default="data/fixtures/vcf/nuclear-tiny.vcf",
+            default=None,
             help="Path to the nuclear (chromosomal) VCF file (plain or gzipped); "
             "mitochondrial records in it are ignored unless it is also given as --mt-vcf. "
             "Pass '' to skip",
@@ -243,10 +254,18 @@ class Command(BaseCommand):
         parser.add_argument(
             "--mt-vcf",
             dest="mt_vcf_file",
-            default="data/fixtures/vcf/mt.vcf",
+            default=None,
             help="Path to the mitochondrial VCF file (plain or gzipped) used for the MT "
             "tables and MT variants; non-mitochondrial records in it are ignored. "
             "Pass '' (or --no-mts) to skip",
+        )
+        parser.add_argument(
+            "--sv-vcf",
+            dest="sv_vcf_file",
+            default=None,
+            help="Path to a separate structural-variant VCF (plain or gzipped); "
+            "only non-mitochondrial records with INFO/SVTYPE are used. "
+            "Pass '' (or --no-svs) to skip",
         )
 
         # --- VCF interpretation settings ---
@@ -305,7 +324,7 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--tsv-output-dir",
-            default="data/vcf_output",
+            default=None,
             dest="tsv_output_dir",
             help="Directory to write TSV files when --convert-to-tsv is used",
         )
@@ -481,8 +500,25 @@ class Command(BaseCommand):
 
         vcf_file = options["vcf_file"] or None
         mt_vcf_file = (options["mt_vcf_file"] or None) if options["mts"] else None
+        sv_vcf_file = (options["sv_vcf_file"] or None) if options["svs"] else None
+        if not (vcf_file or mt_vcf_file or sv_vcf_file):
+            raise CommandError("Supply at least one of --vcf, --mt-vcf or --sv-vcf")
+        if options["convert_to_tsv"] and not options["tsv_output_dir"]:
+            raise CommandError("--tsv-output-dir is required with --convert-to-tsv")
+        if not options["input_tsv_dir"] and (
+            options["severities"] or options["consequences"]
+        ):
+            raise CommandError(
+                "--input-tsv-dir is required for severities or consequences; "
+                "provide it or use --no-severities --no-consequences"
+            )
+        if (
+            (options["severities"] or options["consequences"])
+            and not Path(options["input_tsv_dir"], "severities.tsv").is_file()
+        ):
+            raise CommandError("severities.tsv not found in --input-tsv-dir")
         settings = VcfImportSettings(
-            VCF_FILE=vcf_file or mt_vcf_file,
+            VCF_FILE=vcf_file or mt_vcf_file or sv_vcf_file,
             NA=options["na"],
             OUT_CHR=options["out_chr"],
             OUT_HYPHENS=options["out_hyphens"],
@@ -495,9 +531,6 @@ class Command(BaseCommand):
 
         convert_to_tsv = options["convert_to_tsv"]
 
-        if not vcf_file and not mt_vcf_file:
-            self.stderr.write("No input VCF: both --vcf and --mt-vcf are empty")
-            sys.exit(1)
         if (
             vcf_file
             and mt_vcf_file
@@ -516,11 +549,24 @@ class Command(BaseCommand):
                 check_vcf(vcf_file, settings, mitochondrial=False)
             if mt_vcf_file:
                 check_vcf(mt_vcf_file, settings, mitochondrial=True)
+        if sv_vcf_file:
+            check_vcf(sv_vcf_file, settings, structural=True)
 
         def make_row_iter(filter_cls):
             filter_kwargs = {}
             if filter_cls is MtGnomadFrequenciesCallFilter:
                 filter_kwargs["tsv_path"] = options["mt_gnomad_tsv"]
+            if sv_vcf_file and filter_cls in (
+                GenesCallFilter,
+                VariantsCallFilter,
+                TranscriptsCallFilter,
+                SvsCallFilter,
+                GenomicBvlFrequenciesCallFilter,
+                VariantsTranscriptsCallFilter,
+                VariantsAnnotationsCallFilter,
+                VariantsConsequencesCallFilter,
+            ):
+                filter_kwargs["sv_vcf_file_path"] = sv_vcf_file
             call_filter = filter_cls(
                 vcf_file, settings, mt_vcf_file_path=mt_vcf_file, **filter_kwargs
             )
@@ -577,9 +623,9 @@ class Command(BaseCommand):
             )
         if options["snvs"] and vcf_file:
             table_specs.append(("SNV", "snvs", SnvsCallFilter, bvltools.SNVImporter))
-        if options["svs"] and vcf_file:
+        if options["svs"] and (vcf_file or sv_vcf_file):
             table_specs.append(("SV", "svs", SvsCallFilter, bvltools.SVImporter))
-        if options["gvfs"] and vcf_file:
+        if options["gvfs"] and (vcf_file or sv_vcf_file):
             table_specs.append(
                 (
                     "GVF",
@@ -648,16 +694,12 @@ class Command(BaseCommand):
             # Copy the severities file to the output dir if it exists
             import shutil
 
-            severities_src = Path(options["input_tsv_dir"], "severities.tsv")
-            severities_dst = Path(tsv_output_dir, "severities.tsv")
-            (
-                (
+            if options["input_tsv_dir"]:
+                severities_src = Path(options["input_tsv_dir"], "severities.tsv")
+                if severities_src.is_file():
+                    severities_dst = Path(tsv_output_dir, "severities.tsv")
                     shutil.copy(severities_src, severities_dst)
-                    and log.info(f"Copied severities file to {severities_dst}")
-                )
-                if severities_src
-                else None
-            )
+                    log.info("Copied severities file to %s", severities_dst)
 
             hash_list, hash_map, final_hash = compute_dir_hash(tsv_output_dir)
             log.info("Hash list:\n%s", hash_list)
@@ -682,7 +724,7 @@ class Command(BaseCommand):
 
         # DB import mode
         importer_options = options
-        importer_options["path"] = options["input_tsv_dir"]
+        importer_options["path"] = options["input_tsv_dir"] or os.curdir
         importer_options["show_timings"] = self.verbosity >= 3
         importer_options["show_cache_messages"] = self.verbosity >= 3
         if self.verbosity == 1:

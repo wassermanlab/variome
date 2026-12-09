@@ -1,3 +1,5 @@
+from itertools import chain
+
 from variome_backend.management.VCFCallFilters.CallFilter import CallFilter
 
 
@@ -6,7 +8,9 @@ class SvsCallFilter(CallFilter):
 
     def getTableRows(self):
         seen = {}
-        for record in self.vcf_record_stream():
+        for record in chain(
+            self.vcf_record_stream(self._vcf_file_path), self.sv_record_stream()
+        ):
             if self.is_mitochondrial(record) or not self.is_structural_variant(record):
                 continue
             variant = self.make_variant_id(record)

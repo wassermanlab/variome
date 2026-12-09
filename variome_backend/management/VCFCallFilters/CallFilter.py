@@ -37,17 +37,22 @@ logger = logging.getLogger(__name__)
 
 
 class CallFilter(ABC):
-    def __init__(self, vcf_file_path: str, settings, mt_vcf_file_path=None):
+    def __init__(
+        self, vcf_file_path: str, settings, mt_vcf_file_path=None, sv_vcf_file_path=None
+    ):
         self.csq_fields = []
         self.csq_index_map = {}
         self.vcf_header = None
         self._vcf_file_path = vcf_file_path
         self._mt_vcf_file_path = mt_vcf_file_path
+        self._sv_vcf_file_path = sv_vcf_file_path
         self.settings = settings
         self._vcf_contexts = {}
         self.mt_columns = None
-        if vcf_file_path or mt_vcf_file_path:
-            self._init_vcf_header_and_csq(vcf_file_path or mt_vcf_file_path)
+        if vcf_file_path or mt_vcf_file_path or sv_vcf_file_path:
+            self._init_vcf_header_and_csq(
+                vcf_file_path or mt_vcf_file_path or sv_vcf_file_path
+            )
 
     @retry(
         stop=stop_after_attempt(ATTEMPTS),
@@ -169,15 +174,33 @@ class CallFilter(ABC):
             )
         ):
             yield from self.vcf_record_stream(nuclear_path)
+        else:
+            if nuclear_path:
+                for record in self.vcf_record_stream(nuclear_path):
+                    if not self.is_mitochondrial(record):
+                        yield record
+            if mt_path:
+                for record in self.vcf_record_stream(mt_path):
+                    if self.is_mitochondrial(record):
+                        yield record
+        yield from self.sv_record_stream()
+
+    def sv_record_stream(self):
+        if not self._sv_vcf_file_path:
             return
-        if nuclear_path:
-            for record in self.vcf_record_stream(nuclear_path):
-                if not self.is_mitochondrial(record):
-                    yield record
-        if mt_path:
-            for record in self.vcf_record_stream(mt_path):
-                if self.is_mitochondrial(record):
-                    yield record
+        path = self._vcf_file_path
+        if path and (
+            os.path.realpath(path) == os.path.realpath(self._sv_vcf_file_path)
+            or (
+                os.path.exists(path)
+                and os.path.exists(self._sv_vcf_file_path)
+                and os.path.samefile(path, self._sv_vcf_file_path)
+            )
+        ):
+            return
+        for record in self.vcf_record_stream(self._sv_vcf_file_path):
+            if not self.is_mitochondrial(record) and self.is_structural_variant(record):
+                yield record
 
     def vcf_record_stream(self, *file_paths):
         """Read explicit files once, retaining each record's own CSQ header."""

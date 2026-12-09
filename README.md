@@ -98,7 +98,7 @@ System check identified no issues (0 silenced).
 ### 5. Load the test fixture data and create a superuser account
 ```
 python manage.py migrate
-python manage.py import_bvl
+python manage.py import_bvl_dev
 python manage.py createsuperuser
 ```
 
@@ -182,23 +182,17 @@ PUBLIC_BVL - opens the database for public access, as a demonstration app. For t
 # Importing from a VCF file
 
 Use the `import_bvl_vcf` management command to import data directly from VCF files into the database.
-Nuclear variants are read from `--vcf` and mitochondrial variants from
-`--mt-vcf`; one run imports both. With no arguments the development fixtures
-`data/fixtures/vcf/nuclear-tiny.vcf` and `data/fixtures/vcf/mt.vcf` are used.
-These are the canonical nuclear and unannotated mitochondrial fixtures.
-All mock VCFs also live in `data/fixtures/vcf/`. The `mt-annotated.vcf` fixture
-preserves `mt.vcf` and adds synthetic CSQ annotations at chrM:4440, with reordered
-fields and shared nuclear genes/transcripts for header-context edge-case tests;
-these annotations are artificial, not biological assertions.
-Mitochondrial records in `--vcf` (and non-mitochondrial records in `--mt-vcf`)
-are ignored with a warning; to import a combined VCF, pass the same file to both.
-Each table's CallFilter selects the relevant input(s) and produces one row
-iterator. Shared gene, variant and transcript annotation tables combine both
-inputs, retaining each file's own annotation header and deduplicating shared
-records. The importer runs once per table, so `--delete` replaces that table
-once rather than deleting the first file's rows when processing the second.
-Equivalent paths to the same file are read only once per filter. Tables whose
-corresponding input is absent are skipped.
+Nuclear variants are read from `--vcf`, mitochondrial variants from `--mt-vcf`,
+and structural variants from `--sv-vcf`; one run can import all three.
+At least one VCF path must be provided. `--input-tsv-dir` must point to a
+directory containing `severities.tsv`, unless both `--no-severities` and
+`--no-consequences` are used.
+
+For developer convenience, `python manage.py import_dev` wraps
+`import_bvl_vcf` with `data/fixtures/vcf/nuclear-tiny.vcf`,
+`data/fixtures/vcf/mt.vcf`, and `data/fixtures/vcf/sv-tiny.vcf`. It accepts the same options as
+`import_bvl_vcf`, including overrides such as `--no-mts` and `--delete`.
+
 
 Nuclear records with `INFO/SVTYPE` are imported into the SV table, retaining
 their INFO fields. The example `data/fixtures/vcf/sv-tiny.vcf` contains synthetic
@@ -237,7 +231,7 @@ on the home page.
 ## Quickstart
 
 ```
-python manage.py import_bvl_vcf --vcf /path/to/joint.vcf --mt-vcf /path/to/mt.vcf
+python manage.py import_bvl_vcf --vcf /path/to/joint.vcf --mt-vcf /path/to/mt.vcf --sv-vcf /path/to/sv.vcf
 python manage.py create_indices
 ```
 
@@ -248,11 +242,12 @@ explanation of the import summary.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--vcf` | `data/fixtures/vcf/nuclear-tiny.vcf` | Nuclear VCF file (plain text or `.gz`); `''` skips it |
-| `--mt-vcf` | `data/fixtures/vcf/mt.vcf` | Mitochondrial VCF file (plain text or `.gz`); `''` or `--no-mts` skips it |
-| `--input-tsv-dir` | `data/fixtures` | Path to the dir containing severities.tsv |
+| `--vcf` | *(none)* | Nuclear VCF file (plain text or `.gz`) |
+| `--mt-vcf` | *(none)* | Mitochondrial VCF file (plain text or `.gz`); `--no-mts` skips it |
+| `--sv-vcf` | *(none)* | Separate SV VCF file (plain text or `.gz`); `--no-svs` skips it |
+| `--input-tsv-dir` | *(none)* | Directory containing severities.tsv; required for severities or consequences |
 | `--mts` / `--no-mts` | enabled | Import mitochondrial metadata and cohort frequencies |
-| `--svs` / `--no-svs` | enabled | Import SV metadata from nuclear VCF records with `INFO/SVTYPE` |
+| `--svs` / `--no-svs` | enabled | Import SV metadata and process `--sv-vcf` |
 | `--mt-gnomad-tsv` | *(none)* | gnomAD mitochondrial frequency TSV to intersect with imported variants |
 | `--na` | `.` | Value used to represent missing/null data |
 | `--out-chr` | enabled | Prefix chromosome names with `chr` |
@@ -261,7 +256,7 @@ explanation of the import summary.
 | `--default-transcript-source` | `E` | Fallback transcript source when unknown (`E`=Ensembl, `R`=RefSeq) |
 | `--ranges` | *(all)* | Restrict processing to specific regions, e.g. `22:27010000-27020000,X:2702000-2802000` |
 | `--convert-to-tsv` | disabled | Write TSV files instead of importing into the database |
-| `--tsv-output-dir` | `data/vcf_output` | Directory for TSV output (requires `--convert-to-tsv`) |
+| `--tsv-output-dir` | *(none)* | Directory for TSV output; required with `--convert-to-tsv` |
 | `--hash-compare` | *(none)* | Directory of an existing TSV set to compare output hashes against (requires `--convert-to-tsv`) |
 | `--dry-run` / `-n` | disabled | Parse and validate without writing to the database |
 | `--delete` | disabled | Delete all existing data before importing |

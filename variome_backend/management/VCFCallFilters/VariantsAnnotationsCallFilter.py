@@ -8,8 +8,10 @@ class VariantsAnnotationsCallFilter(CallFilter):
     Generates the 'variants_annotations' table.
     """
 
-    def __init__(self, vcf_file_path, settings, mt_vcf_file_path=None):
-        super().__init__(vcf_file_path, settings, mt_vcf_file_path)
+    def __init__(
+        self, vcf_file_path, settings, mt_vcf_file_path=None, sv_vcf_file_path=None
+    ):
+        super().__init__(vcf_file_path, settings, mt_vcf_file_path, sv_vcf_file_path)
 
     def getTableRows(self, include_coordinates=False):
         """
