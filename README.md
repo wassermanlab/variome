@@ -179,6 +179,31 @@ Markdown format files in /content/Home are individual, "hard-coded" page element
 PUBLIC_BVL - opens the database for public access, as a demonstration app. For this to work, a shared user account must also be created ( username: `public_demo_user`, email: `public_demo_user@example.com` )
 
 
+# Structural Variants
+
+Structural variant (SV) examples include deletions (`DEL`), duplications (`DUP`),
+inversions (`INV`), insertions (`INS`), copy-number variants (`CNV`), short tandem
+repeats (`STR`), translocations (`TRA`), and breakends (`BND`). The synthetic
+fixture is `data/fixtures/vcf/sv-tiny.vcf`.
+
+Nuclear records with `SVTYPE` or a breakend ALT are imported as SVs, retaining
+their INFO fields. Optional properties include:
+
+- `END`: end position; `SVLEN`: signed length; `CIPOS` and `CIEND`: confidence
+  interval offsets; `IMPRECISE`: imprecise-breakpoint flag.
+- `RU`: repeat unit; `REF_RUC` and `ALT_RUC`: reference and alternate repeat
+  counts (fixture-specific tags).
+- Breakends retain their ALT, VCF IDs, `MATEID`, `EVENT`, mate coordinates and
+  orientations. For symbolic translocations, `CHR2` and `END` specify the mate
+  chromosome and position. Mate chromosomes are retained as supplied.
+
+Absent properties are null; re-import existing SVs to populate them. IDs use
+chromosome, position, reference and the first ALT; multi-valued `SVLEN` also uses
+its first value. Breakend IDs use `BND` plus the first 16 hexadecimal characters
+of the SHA-256 hash of the full ALT. Conflicting records with the same ID in one
+input are rejected, but re-importing the same ID can update an existing event.
+
+
 # Importing from a VCF file
 
 Use the `import_bvl_vcf` management command to import data directly from VCF files into the database.
@@ -193,14 +218,6 @@ For developer convenience, `python manage.py import_dev` wraps
 `data/fixtures/vcf/mt.vcf`, and `data/fixtures/vcf/sv-tiny.vcf`. It accepts the same options as
 `import_bvl_vcf`, including overrides such as `--no-mts` and `--delete`.
 
-
-Nuclear records with `INFO/SVTYPE` are imported into the SV table, retaining
-their INFO fields. The example `data/fixtures/vcf/sv-tiny.vcf` contains synthetic
-symbolic SVs; breakend alleles are not handled by the existing ID helper.
-SV IDs currently use the existing chromosome-position-reference-
-first ALT convention; conflicting events with the same ID in one input are
-rejected, but an import can update an existing event with the same ID.
-Like other nuclear imports, multi-allelic records currently use the first ALT.
 
 Mitochondrial records (`M`, `MT`, `chrM` or `chrMT`) are imported into separate
 metadata and frequency tables. Both the IBVL tabular MT export and standard

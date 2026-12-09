@@ -4,8 +4,42 @@
 ##INFO=<ID=SVTYPE,Number=1,Type=String,Description="Structural variant type">
 ##INFO=<ID=END,Number=1,Type=Integer,Description="End position of the variant">
 ##INFO=<ID=SVLEN,Number=1,Type=Integer,Description="Structural variant length">
+##INFO=<ID=CIPOS,Number=2,Type=Integer,Description="Confidence interval around POS">
+##INFO=<ID=CIEND,Number=2,Type=Integer,Description="Confidence interval around END">
+##INFO=<ID=IMPRECISE,Number=0,Type=Flag,Description="Imprecise structural variation">
+##INFO=<ID=CHR2,Number=1,Type=String,Description="Chromosome of the second breakpoint">
+##INFO=<ID=MATEID,Number=.,Type=String,Description="IDs of mate breakends">
+##INFO=<ID=EVENT,Number=1,Type=String,Description="ID of the structural variant event">
+##INFO=<ID=RU,Number=1,Type=String,Description="Tandem repeat unit">
+##INFO=<ID=REF_RUC,Number=1,Type=Integer,Description="Reference repeat unit count">
+##INFO=<ID=ALT_RUC,Number=1,Type=Integer,Description="Alternate repeat unit count">
+##contig=<ID=8,length=145138636>
 ##contig=<ID=22,length=50818468>
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
-22	1000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=1500;SVLEN=-500
+8	10000	bnd1	N	N]22:25000]	.	PASS	SVTYPE=BND;MATEID=bnd2;EVENT=translocation1
+22	1000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=1500;SVLEN=-500;CIPOS=-5,5;CIEND=-10,10;IMPRECISE
 22	2000	.	N	<DUP>	.	PASS	SVTYPE=DUP;END=2500;SVLEN=500
 22	3000	.	A	G	.	PASS	TYPE=SNV
+22	4000	.	N	<INV>	.	PASS	SVTYPE=INV;END=4200;SVLEN=200;CIPOS=-2,2;CIEND=-3,3
+22	5000	.	N	<INS>	.	PASS	SVTYPE=INS;SVLEN=75
+22	6000	.	N	<CNV>	.	PASS	SVTYPE=CNV;END=7000;CIPOS=-50,50;CIEND=-100,100;IMPRECISE
+22	7000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=7200;SVLEN=-200
+22	8000	.	N	<DUP>	.	PASS	SVTYPE=DUP;END=8500
+22	9000	.	N	<INV>	.	PASS	SVTYPE=INV;END=9800
+22	10000	.	N	<INS>	.	PASS	SVTYPE=INS;SVLEN=15
+22	11000	.	N	<CNV>	.	PASS	SVTYPE=CNV;END=12000;SVLEN=1000
+22	12000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=12050;SVLEN=-50;CIPOS=0,0
+22	13000	.	N	<DUP>	.	PASS	SVTYPE=DUP;END=13500;CIEND=-20,20;IMPRECISE
+22	14000	.	N	<INV>	.	PASS	SVTYPE=INV;END=14500;SVLEN=500
+22	15000	.	N	<INS>	.	PASS	SVTYPE=INS;SVLEN=100;CIPOS=-1,1
+22	16000	.	N	<CNV>	.	PASS	SVTYPE=CNV;END=16800
+22	17000	.	N	<DEL>	.	PASS	SVTYPE=DEL;END=17125;SVLEN=-125;IMPRECISE
+22	18000	.	N	<DUP>	.	PASS	SVTYPE=DUP;END=18250;SVLEN=250
+22	19000	.	N	<INV>	.	PASS	SVTYPE=INV;END=19500;CIEND=-4,4
+22	20000	.	N	<INS>	.	PASS	SVTYPE=INS;SVLEN=40;IMPRECISE
+22	21000	.	N	<CNV>	.	PASS	SVTYPE=CNV
+22	22000	.	N	<STR>	.	PASS	SVTYPE=STR;END=22035;RU=CAG;REF_RUC=12;ALT_RUC=24
+22	23000	.	N	<STR>	.	PASS	SVTYPE=STR;END=23019;RU=AC;REF_RUC=10;ALT_RUC=4
+22	24000	.	N	<STR>	.	PASS	SVTYPE=STR;END=24011;RU=GATA
+22	25000	bnd2	N	N]8:10000]	.	PASS	MATEID=bnd1;EVENT=translocation1
+22	26000	tra1	N	<TRA>	.	PASS	SVTYPE=TRA;CHR2=8;END=30000;EVENT=translocation2;IMPRECISE

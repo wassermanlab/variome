@@ -11,6 +11,7 @@ import os
 import logging
 
 import gzip
+import hashlib
 import io
 import csv
 import json
@@ -126,7 +127,9 @@ class CallFilter(ABC):
 
     @staticmethod
     def is_structural_variant(record):
-        return bool(record.INFO.get("SVTYPE"))
+        return bool(record.INFO.get("SVTYPE")) or bool(
+            record.ALT and isinstance(record.ALT[0], vcfpy.BreakEnd)
+        )
 
     def make_vcfpy_records_from_legacy_ibvl_mt_vcf(self, stream, columns):
         for line in stream:
@@ -324,7 +327,17 @@ class CallFilter(ABC):
     def make_variant_ids(self, record: vcfpy.Record) -> List[str]:
         # Preserve the existing genomic import behavior; MT sites may have multiple ALTs.
         alleles = record.ALT if self.is_mitochondrial(record) else record.ALT[:1]
-        return [self.make_variant_id(record, alt.value) for alt in alleles]
+        return [
+            self.make_variant_id(record, self.variant_allele(alt)) for alt in alleles
+        ]
+
+    @staticmethod
+    def variant_allele(allele):
+        if isinstance(allele, vcfpy.BreakEnd):
+            # Breakend ALT can contain a long inserted sequence; SV retains the full ALT.
+            digest = hashlib.sha256(allele.serialize().encode("utf-8")).hexdigest()[:16]
+            return f"BND{digest}"
+        return allele.value
 
     def make_variant_id(self, record: vcfpy.Record, alt: Optional[str] = None) -> str:
         OUT_HYPHENS = self.settings.OUT_HYPHENS
@@ -341,7 +354,7 @@ class CallFilter(ABC):
             chrom = "chr" + chrom
         ref = record.REF
         if alt is None:
-            alt = record.ALT[0].value
+            alt = self.variant_allele(record.ALT[0])
         if OUT_HYPHENS:
             # variome prefers
             variant_id = f"{chrom}-{pos}-{ref}-{alt}"
