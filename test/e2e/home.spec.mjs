@@ -39,6 +39,28 @@ async function mockMtApi(page, variant = mtVariant) {
   });
 }
 
+test("opens the SV search page from the toolbar", async ({ page }) => {
+  await mockMtApi(page);
+  await page.goto("/");
+  const searchForm = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Submit" }),
+  });
+  const link = searchForm.getByRole("link", { name: "SV Search" });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/sv-search$/);
+  await expect(page.getByRole("heading", { name: "Structural Variant Search" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Structural Variant Search" })).toBeVisible();
+});
+
+test("hides the SV search link when logged out", async ({ page }) => {
+  await page.route("**/api/**", route => route.fulfill({ json: {} }));
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Login" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "SV Search" })).not.toBeVisible();
+});
+
 test("MT loads live gnomAD frequencies alongside the local histogram", async ({ page }) => {
   await mockMtApi(page);
   await page.goto("/variant/42");

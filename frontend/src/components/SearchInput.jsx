@@ -4,6 +4,7 @@ import _ from 'lodash';
 
 import { Button, TextField } from '@mui/material';
 import { Search } from '@mui/icons-material';
+import Link from './Link';
 import { SearchContext } from './SearchProvider';
 
 export default function SearchInput({ marginLeft, inputElementId, variant, sx }) {
@@ -65,6 +66,9 @@ export default function SearchInput({ marginLeft, inputElementId, variant, sx })
       <Button type="submit" disabled={searchContext.loading} >
         Submit
       </Button>
+      <Link to="/sv-search" sx={{ ml: 1, whiteSpace: "nowrap", flexShrink: 0 }}>
+        SV Search
+      </Link>
     </form>
   );
 }

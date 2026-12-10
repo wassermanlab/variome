@@ -12,6 +12,7 @@ import Profile from './pages/profile.jsx'
 import Logout from './pages/logout.jsx'
 import Home from './pages/home.jsx';
 import Variant from './pages/variant.jsx';
+import SVSearch from './pages/sv-search.jsx';
 
 import AppLayoutWithNavigation from './AppLayoutWithNavigation.jsx';
 import { Content } from './ContentParsing.jsx';
@@ -153,6 +154,7 @@ function AppRouter() {
               <ErrorBoundary fallback={<p>Something went wrong</p>}>
                 <Routes>
                   <Route path="/" exact element={<Home user={user} pageTitle={pageTitle} setPageTitle={setPageTitle} examples={{ snv: exampleSnv, mt: exampleMt }} message={homePageMessage} />} />
+                  {user && <Route path="/sv-search" element={<SVSearch />} />}
                   {
                     Content.map(({ name, urlPath, content }) => {
                       return (
