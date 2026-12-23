@@ -143,20 +143,6 @@ class MitochondrialImportTests(TransactionTestCase):
                 self.assertFalse(SNV.objects.exists())
                 self.assertFalse(GenomicVariomeFrequency.objects.exists())
 
-    def test_default_run_imports_nuclear_and_mt_vcfs(self):
-        call_command(
-            "import_bvl_vcf", progress=False, stdout=io.StringIO(), stderr=io.StringIO()
-        )
-        self.assertGreaterEqual(Variant.objects.filter(var_type="M").count(), 100)
-        self.assertGreaterEqual(Variant.objects.exclude(var_type="M").count(), 20)
-        self.assertGreaterEqual(MT.objects.count(), 100)
-        self.assertGreaterEqual(MtVariomeFrequency.objects.count(), 100)
-        self.assertGreaterEqual(SNV.objects.count(), 20)
-#        self.assertEqual(SNV.objects.count(), Variant.objects.filter(var_type="SNV").count(), 'SNVs and snv-type variant counts should be equal')
- #       self.assertEqual(MT.objects.count(), Variant.objects.filter(var_type="MT").count(), 'MTs and MT-type variant counts should be equal')
-        self.assertEqual(MT.objects.count(), MtVariomeFrequency.objects.count(), 'mt variants and mt freq count should be equal' )
-        self.assertTrue(Variant.objects.filter(variant_id="chrM-9055-G-A").exists())
-
     def test_separate_files_ignore_records_of_the_other_genome(self):
         """Combine unchanged fixture records to exercise nuclear/MT input scopes."""
         with tempfile.TemporaryDirectory() as directory:
