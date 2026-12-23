@@ -1,64 +1,21 @@
 import React, { useEffect, useState } from "react";
 import _ from "lodash";
 import {
-  Box,
-  Card,
-  CardContent,
-  Checkbox,
   CircularProgress,
   Container,
   Dialog,
   DialogContent,
   DialogTitle,
-  Grid,
-  Paper,
-  Radio,
-  RadioGroup,
-  Typography
+  Paper
 } from "@mui/material";
 
 import { useParams } from "react-router-dom";
 import "./styles.css"; // Import CSS file
 
-import VariantDetails from "../components/VariantDetails";
-import References from "../components/References";
-import PopFrequencies from "../components/PopFrequencies";
-import Annotations from "../components/Annotations";
-import MitochondrialVariant from "./mitochondrial";
+import VariantContent from "../components/VariantContent";
 
 import Api from "../Api";
 
-function NuclearVariant({
-  variant, variantMetadata, bvlFrequencies, gnomadFrequencies,
-  variantAnnotations, pageTitle, varId, gnomadLoading
-}) {
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column" }}>
-      <Grid container spacing={2} className="flex-container">
-        <Grid item xs={12} md={6} className="flex-item ">
-          <VariantDetails variant={variant} variantMetadata={variantMetadata}
-            bvlFrequencies={bvlFrequencies} />
-        </Grid>
-        <Grid item xs={12} md={6} className="flex-item">
-          <References variant={variant} variantMetadata={variantMetadata} />
-        </Grid>
-        <Grid item xs={12} className="gridItem">
-          <PopFrequencies varId={varId} bvlFrequencies={bvlFrequencies}
-            gnomadFrequencies={gnomadFrequencies} pageTitle={pageTitle}
-            gnomadLoading={gnomadLoading} variantMetadata={variantMetadata} />
-        </Grid>
-        <Annotations varId={varId} variantAnnotations={variantAnnotations} />
-      </Grid>
-    </Box>
-  );
-}
-
-const VARIANT_TEMPLATES = {
-  M: MitochondrialVariant,
-  SNV: NuclearVariant,
-  SV: NuclearVariant,
-  INDEL: NuclearVariant,
-};
 const METADATA_KEYS = {
   M: "mt",
   SNV: "snv",
@@ -93,6 +50,25 @@ const GNOMAD_REQUESTS = {
     },
   },
 };
+
+export function getGnomadFrequencies(data, request) {
+  const variantField = request ? "mitochondrial_variant" : "variant";
+  if (data.data?.[variantField] === null) {
+    return { warning: "Variant is not in gnomAD" };
+  }
+  if (data.errors?.length) {
+    throw new Error(data.errors.map(error => error.message).join("; "));
+  }
+  if (request) return request.frequencies(data);
+
+  const variant = _.get(data, "data.variant", {});
+  const ac_tot = _.get(variant, "joint.ac");
+  const an_tot = _.get(variant, "joint.an");
+  const af_tot = _.divide(ac_tot, an_tot);
+  const hom_tot = _.get(variant, "joint.homozygote_count");
+  const hemi_tot = _.get(variant, "joint.hemizygote_count");
+  return { ac_tot, an_tot, af_tot, hom_tot, hemi_tot };
+}
 
 export default function Variant({pageTitle}) {
   let params = useParams();
@@ -183,40 +159,17 @@ export default function Variant({pageTitle}) {
       Api.gnomadGraphQLRequest(query, { variantId })
         .then((data) => {
           if (!active) return;
-          if (data.errors?.length) {
-            throw new Error(data.errors.map(error => error.message).join("; "));
-          }
-          if (request) {
-            setGnomadFrequencies(request.frequencies(data));
-            setGnomadLoading(false);
-            return;
-          }
-          var variant = _.get(data, "data.variant", {});
-          console.log("variant", variant);
-          var ac_tot =
-            _.get(variant, "joint.ac");
-          var an_tot =
-            _.get(variant, "joint.an");
-            //handle 0??
-          var af_tot = _.divide(ac_tot, an_tot);
-          var hom_tot =
-            _.get(variant, "joint.homozygote_count")
-          var hemi_tot =
-            _.get(variant, "joint.hemizygote_count")
-
-            setGnomadFrequencies({ ac_tot, an_tot, af_tot, hom_tot, hemi_tot });
-            setGnomadLoading(false);
+          setGnomadFrequencies(getGnomadFrequencies(data, request));
+          setGnomadLoading(false);
         }).catch(e =>{
             if (!active) return;
             console.error(e.message);
             setGnomadLoading(false);
-            setGnomadFrequencies({ ac_tot:"gnomAD connection error", error: "gnomAD connection error" })
+            setGnomadFrequencies({ error: "gnomAD connection error" })
         });
     }
     return () => { active = false; };
   }, [variant, variantMetadata]);
-
-  const VariantTemplate = VARIANT_TEMPLATES[variant?.var_type] ?? NuclearVariant;
 
   return (
     <Container maxWidth="xl">
@@ -247,7 +200,7 @@ export default function Variant({pageTitle}) {
           </DialogContent>
         </Dialog>
       ) : (
-        <VariantTemplate
+        <VariantContent
           variant={variant}
           variantMetadata={variantMetadata}
           bvlFrequencies={bvlFrequencies}

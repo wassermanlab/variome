@@ -3,18 +3,10 @@ import {
   Card,
   CardContent,
   Grid,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography,
-  CircularProgress
 } from '@mui/material';
-import { alpha } from '@mui/system';
-import { useTheme } from '@mui/material/styles'; // <-- Add this import
 import _ from 'lodash';
+import FrequencyTable from './FrequencyTable';
 
 const DECIMALS = 4;
 
@@ -54,7 +46,6 @@ function createData(name, total, xx, xy, gnomad) {
 
 
 export default function PopFrequencies({ bvlFrequencies, gnomadFrequencies, pageTitle, gnomadLoading, variantMetadata }) {
-  const {palette} = useTheme();
   var rows = []
 
   rows = [
@@ -109,56 +100,16 @@ export default function PopFrequencies({ bvlFrequencies, gnomadFrequencies, page
               </Typography>
             </Grid>
             <Grid item xs={12}>
-              <TableContainer>
-                <Table aria-label="simple table">
-                  <colgroup>
-                    <col style={{ width: '20%' }} />
-                    <col style={{ width: '20%' }} />
-                    <col style={{ width: '20%' }} />
-                    <col style={{ width: '20%' }} />
-                    <col style={{ width: '20%' }} />
-                  </colgroup>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ borderBottom: 'none' }} />
-                      <TableCell colSpan={3} align="center" sx={{ borderBottom: 'none', backgroundColor: alpha(palette.highlight.main, 0.25) }}>{pageTitle}</TableCell>
-                      <TableCell colSpan={1} align="center" sx={{ borderBottom: 'none', backgroundColor: alpha('#ffbcbc', 0.25) }}>gnomAD v4</TableCell>
-                    </TableRow>
-                    {/* BH TODO: Change the font of the headings in this table */}
-                    <TableRow>
-                      <TableCell sx={{ borderBottom: 'none' }}></TableCell>
-                      <TableCell align="center" sx={{ borderBottom: 'none', fontWeight: 'bold' }}>Total</TableCell>
-                      <TableCell align="center" sx={{ borderBottom: 'none', fontWeight: 'bold' }}>XX</TableCell>
-                      <TableCell align="center" sx={{ borderBottom: 'none', fontWeight: 'bold' }}>XY</TableCell>
-                      <TableCell align="center" sx={{ borderBottom: 'none', fontWeight: 'bold' }}>Total</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {rows.map((row, i) => (
-                      <TableRow
-                        key={row.name}
-                        sx={{ '&:last-child td, &:last-child th': { border: 0 } }}
-                      >
-                        <TableCell component="th" scope="row">
-                          {row.name}
-                        </TableCell>
-                        <TableCell align="center">{row.total}</TableCell>
-                        <TableCell align="center">{row.xx}</TableCell>
-                        <TableCell align="center">{row.xy}</TableCell>
-                        {i === 0 && gnomadLoading ?
-                          <TableCell rowSpan={4} align="center" sx={{ borderBottom: 'none' }}>
-                            <CircularProgress />
-                          </TableCell>
-                          : <>
-                            {gnomadLoading ? <></> :
-                              <TableCell align="center" >{row.gnomad}</TableCell>
-                            }</>
-                        }
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <FrequencyTable ariaLabel="simple table" localLabel={pageTitle} gnomadLabel="gnomAD v4"
+                localColumns={['Total', 'XX', 'XY']} gnomadColumns={['Total']} equalColumnWidths
+                rows={rows.map(row => ({
+                  name: row.name,
+                  local: [row.total, row.xx, row.xy].map(value => ({ value })),
+                  gnomad: [{ value: row.gnomad }],
+                }))}
+                gnomadLoading={gnomadLoading} gnomadError={gnomadFrequencies?.error}
+                gnomadWarning={gnomadFrequencies?.warning}
+                rowSx={{ '&:last-child td, &:last-child th': { border: 0 } }} />
             </Grid>
           </Grid>
         </CardContent>

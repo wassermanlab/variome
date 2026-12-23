@@ -1,9 +1,8 @@
 import React, { useId } from "react";
 import {
-  Alert, Box, Card, CardContent, CircularProgress, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Typography, useTheme
+  Box, Card, CardContent, Typography
 } from "@mui/material";
-import { alpha } from "@mui/system";
+import FrequencyTable from "./FrequencyTable";
 
 function displayNumber(value) {
   const numeric = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
@@ -61,13 +60,18 @@ function HeteroplasmyHistogram({ histogram }) {
 export default function MitochondrialFrequencies({
   bvlFrequencies, gnomadFrequencies, pageTitle, gnomadLoading
 }) {
-  const { palette } = useTheme();
-  const rows = [
+  const metrics = [
     ["Allele Number", "an", "an"],
     ["Allele Count", "ac_hom", "ac_het"],
     ["Allele Frequency", "af_hom", "af_het"],
     ["Maximum heteroplasmy level", "max_hl", "max_hl"],
   ];
+  const rows = metrics.map(([name, homKey, hetKey]) => {
+    const cells = frequencies => homKey === hetKey
+      ? [{ value: displayNumber(frequencies?.[homKey]), colSpan: 2 }]
+      : [{ value: displayNumber(frequencies?.[homKey]) }, { value: displayNumber(frequencies?.[hetKey]) }];
+    return { name, local: cells(bvlFrequencies), gnomad: cells(gnomadFrequencies) };
+  });
 
   return (
     <Card>
@@ -75,53 +79,12 @@ export default function MitochondrialFrequencies({
         <Typography variant="h4" sx={{ fontWeight: "light", mb: 2 }}>
           {pageTitle} Mitochondrial Frequencies
         </Typography>
-        <TableContainer>
-          <Table aria-label="Mitochondrial frequencies">
-            <TableHead>
-              <TableRow>
-                <TableCell scope="col" rowSpan={2} sx={{ borderBottom: "none" }}>Metric</TableCell>
-                <TableCell align="center" colSpan={2} scope="colgroup"
-                  sx={{ borderBottom: "none", backgroundColor: alpha(palette.highlight.main, 0.25) }}>
-                  {pageTitle || "Local cohort"}
-                </TableCell>
-                <TableCell align="center" colSpan={2} scope="colgroup"
-                  sx={{ borderBottom: "none", backgroundColor: alpha("#ffbcbc", 0.25) }}>
-                  gnomAD mitochondrial
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                {[0, 1].map(source => (
-                  <React.Fragment key={source}>
-                    <TableCell align="center" scope="col" sx={{ borderBottom: "none", fontWeight: "bold" }}>Homoplasmic</TableCell>
-                    <TableCell align="center" scope="col" sx={{ borderBottom: "none", fontWeight: "bold" }}>Heteroplasmic</TableCell>
-                  </React.Fragment>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map(([label, homKey, hetKey], rowIndex) => (
-                <TableRow key={label}>
-                  <TableCell component="th" scope="row">{label}</TableCell>
-                  {[bvlFrequencies, gnomadFrequencies].map((frequencies, i) => {
-                    if (i === 1 && gnomadLoading) {
-                      if (rowIndex !== 0) return null;
-                      return <TableCell key={i} colSpan={2} rowSpan={rows.length} align="center">
-                        <CircularProgress aria-label="Loading gnomAD frequencies" />
-                      </TableCell>;
-                    }
-                    return homKey === hetKey
-                      ? <TableCell key={i} colSpan={2} align="center">{displayNumber(frequencies?.[homKey])}</TableCell>
-                      : <React.Fragment key={i}>
-                          <TableCell align="center">{displayNumber(frequencies?.[homKey])}</TableCell>
-                          <TableCell align="center">{displayNumber(frequencies?.[hetKey])}</TableCell>
-                        </React.Fragment>;
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        {gnomadFrequencies?.error && <Alert severity="error">{gnomadFrequencies.error}</Alert>}
+        <FrequencyTable ariaLabel="Mitochondrial frequencies" metricLabel="Metric"
+          localLabel={pageTitle || "Local cohort"} gnomadLabel="gnomAD mitochondrial"
+          localColumns={["Homoplasmic", "Heteroplasmic"]}
+          gnomadColumns={["Homoplasmic", "Heteroplasmic"]}
+          rows={rows} gnomadLoading={gnomadLoading} gnomadError={gnomadFrequencies?.error}
+          gnomadWarning={gnomadFrequencies?.warning} />
         <Typography variant="body2" sx={{ mt: 1 }}>- indicates unavailable data. Heteroplasmy levels range from 0 to 1.</Typography>
         <HeteroplasmyHistogram histogram={bvlFrequencies?.hl_hist} />
       </CardContent>
